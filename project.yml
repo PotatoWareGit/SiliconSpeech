@@ -1,0 +1,98 @@
+name: SiliconSpeech
+options:
+  bundleIdPrefix: io.github.potatowaregit
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+  xcodeVersion: "27.3"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ARCHS: arm64
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+packages:
+  MLXAudio:
+    url: https://github.com/Blaizzy/mlx-audio-swift.git
+    # v0.2.2, the first release with Cohere Transcribe 2. Pinned by commit because
+    # the package uses unsafe build flags, which version-based pins don't allow.
+    revision: ea001a1087a813abd1d73d7267fb9f807bddb319
+targets:
+  SiliconSpeech:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/App
+      - Sources/Audio
+      - Sources/Core
+      - Sources/Engine
+      - Sources/Input
+      - Sources/Output
+      - Sources/UI
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
+    dependencies:
+      - package: MLXAudio
+        product: MLXAudioSTT
+      - package: MLXAudio
+        product: MLXAudioCore
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: SiliconSpeech
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSUIElement: true
+        NSMicrophoneUsageDescription: SiliconSpeech listens while you dictate and turns your speech into text on this Mac.
+        NSHumanReadableCopyright: Licensed under the GNU AGPL 3.0
+    entitlements:
+      path: Resources/SiliconSpeech.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.potatowaregit.SiliconSpeech
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+  SiliconSpeechTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Sources/Core, Tests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+  ssbench:
+    type: tool
+    platform: macOS
+    sources: [Sources/Core, Sources/Engine, Sources/Bench]
+    dependencies:
+      - package: MLXAudio
+        product: MLXAudioSTT
+      - package: MLXAudio
+        product: MLXAudioCore
+    settings:
+      base:
+        PRODUCT_NAME: ssbench
+        CODE_SIGN_IDENTITY: "-"
+schemes:
+  SiliconSpeech:
+    build:
+      targets: {SiliconSpeech: all, SiliconSpeechTests: [test]}
+    run:
+      config: Release
+    test:
+      targets: [SiliconSpeechTests]
+  ssbench:
+    build:
+      targets: {ssbench: all}
+    run:
+      config: Release

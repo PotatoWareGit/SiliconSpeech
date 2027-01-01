@@ -1,0 +1,6 @@
+// MLX expects exact Metal arithmetic. Xcode's default fast math changes the results of
+// half-precision speech encoders, so these settings have to reach every target in the
+// build, including the mlx-swift package. Scripts/build.sh passes this file with -xcconfig.
+MTL_FAST_MATH = NO
+MTL_MATH_MODE = SAFE
+MTL_MATH_FP32_FUNCTIONS = PRECISE

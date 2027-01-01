@@ -41,6 +41,15 @@ You can change the shortcut in Settings. Left and right modifier keys count as d
 - macOS 27 or later
 - About 4.5 GB of free memory for the default model, or about 1 GB for Cohere Transcribe 2 Nano
 
+## Installing
+
+1. Download `SiliconSpeech.zip` from the [latest release](https://github.com/PotatoWareGit/SiliconSpeech/releases/latest), open it and move SiliconSpeech to Applications.
+2. Open it. macOS will say that it can't check the app, because it isn't notarized by Apple.
+3. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+4. Allow the two permissions, download a model, and start talking.
+
+If you'd rather not trust a download, build it yourself.
+
 ## Building
 
 You need Xcode 27.3 or later, its Metal Toolchain and [XcodeGen](https://github.com/yonaskolb/XcodeGen).

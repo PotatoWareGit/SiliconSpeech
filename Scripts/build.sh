@@ -8,15 +8,19 @@ cd "$(dirname "$0")/.."
 identity="-"
 if security find-certificate -c "SiliconSpeech Dev" >/dev/null 2>&1; then identity="SiliconSpeech Dev"; fi
 
+build=${BUILD_DIR:-build}
+
 command -v xcodegen >/dev/null && xcodegen generate --quiet
 xcodebuild -project SiliconSpeech.xcodeproj -scheme SiliconSpeech -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -xcconfig Config/MLX.xcconfig -derivedDataPath build \
+  -destination 'platform=macOS,arch=arm64' -xcconfig Config/MLX.xcconfig -derivedDataPath "$build" \
   -quiet build
 
-app=build/Build/Products/Release/SiliconSpeech.app
+app=$build/Build/Products/Release/SiliconSpeech.app
 mkdir -p dist
 rm -rf dist/SiliconSpeech.app
 ditto "$app" dist/SiliconSpeech.app
+# The debug symbols stay in the build folder. Here they would only add size and local paths.
+strip -S dist/SiliconSpeech.app/Contents/MacOS/SiliconSpeech
 codesign --force --deep --options runtime --entitlements Resources/SiliconSpeech.entitlements \
   --sign "$identity" dist/SiliconSpeech.app
 codesign --verify --strict dist/SiliconSpeech.app

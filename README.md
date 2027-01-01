@@ -18,11 +18,11 @@ Press a shortcut, talk, and the text appears in whatever app you're using.
 
 - **Runs on your Mac.** Speech never leaves the computer. The network is only used to download models.
 - **All Swift.** SwiftUI, Liquid Glass and [MLX](https://github.com/ml-explore/mlx-swift) on the GPU. No Python and no web views.
-- **Very accurate.** The default model is [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0), which knows 14 languages and writes clean text without "um" and repeated words.
+- **Very accurate.** SiliconSpeech is built around [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0), the recommended model. It knows 14 languages and writes clean text without "um" and repeated words.
 - **Doesn't make you wait.** The default model works more than 20 times faster than real time on an M1 Pro, and long dictations are transcribed in parts while you're still talking.
 - **Shows the text as you talk** in a small glass pill that never takes the focus from your app.
 - **Leaves your clipboard alone.** What you had copied is normally put back after the text was pasted.
-- **Other models too:** Whisper, Qwen3-ASR, Parakeet, Voxtral, or a compatible MLX model from Hugging Face.
+- **Other models if you need them:** Whisper, Qwen3-ASR, Parakeet, Voxtral, or a compatible MLX model from Hugging Face.
 - **A dictionary** for names and words the model keeps getting wrong, and a searchable history.
 
 ## Using it
@@ -34,6 +34,18 @@ Press a shortcut, talk, and the text appears in whatever app you're using.
 | **esc** | Cancel |
 
 You can change the shortcut in Settings. Left and right modifier keys count as different keys, so right ⌥ stays free for typing letters like ó and ł. If you use VoiceOver, pick another shortcut, because ⌃⌥ is VoiceOver's own.
+
+## Choosing a model
+
+**For most people, the right choice is Cohere Transcribe 2.** It's the default, and the model SiliconSpeech is tuned and tested with.
+
+| Model | Choose it if |
+|---|---|
+| **Cohere Transcribe 2** (recommended) | You speak one of its 14 languages |
+| **Cohere Transcribe 2 Nano** | Your Mac has 8 GB of memory |
+| **Whisper Large v3 Turbo** | You need a language that Cohere doesn't know |
+
+Qwen3-ASR, Parakeet, Voxtral and compatible MLX models from Hugging Face can be used too, but have had little or no testing.
 
 ## Requirements
 

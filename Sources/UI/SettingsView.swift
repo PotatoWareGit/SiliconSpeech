@@ -43,6 +43,7 @@ struct SettingsView: View {
                     Text("System default").tag(String?.none)
                     Divider()
                     ForEach(Microphone.available()) { Text($0.name).tag(String?.some($0.id)) }
+                    MissingMicrophone()
                 }
                 Toggle(isOn: $settings.removesFillers) {
                     Text("Leave out fillers")
@@ -103,6 +104,17 @@ struct SettingsView: View {
                 loginError = error.localizedDescription
                 opensAtLogin = !isOn
             }
+        }
+    }
+}
+
+/// Stands in for a chosen microphone that isn't connected, so the picker isn't empty.
+struct MissingMicrophone: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        if let id = settings.microphoneID, !Microphone.available().contains(where: { $0.id == id }) {
+            Text("Not connected (using system default)").tag(String?.some(id))
         }
     }
 }

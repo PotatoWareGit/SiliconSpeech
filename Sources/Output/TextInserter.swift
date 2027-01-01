@@ -48,6 +48,7 @@ final class TextInserter {
     /// The clipboard to put back, and the change count that shows nobody has copied since.
     private var pending: (change: Int, items: Snapshot)?
     private var restoreTask: Task<Void, Never>?
+    private var lastInsertion: Task<Outcome, Never>?
 
     /// Remembers the clipboard. Reading it can take a while, for example with a large image, so
     /// this is done when recording starts instead of when the text is ready.
@@ -83,7 +84,18 @@ final class TextInserter {
         })
     }
 
+    /// One text after the other: a second dictation can be ready before the first is typed out.
     func insert(_ text: String, method: InsertionMethod) async -> Outcome {
+        let previous = lastInsertion
+        let insertion = Task {
+            _ = await previous?.value
+            return await insertNow(text, method: method)
+        }
+        lastInsertion = insertion
+        return await insertion.value
+    }
+
+    private func insertNow(_ text: String, method: InsertionMethod) async -> Outcome {
         // With a password field active, macOS hides keystrokes from other apps and the text
         // would end up somewhere the user can't see.
         guard method != .copy, AXIsProcessTrusted(), !IsSecureEventInputEnabled() else {

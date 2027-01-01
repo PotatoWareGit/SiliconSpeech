@@ -20,11 +20,14 @@ struct SiliconSpeechApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { delegate.model.page = .settings }.keyboardShortcut(",")
+                Button("Settings…") { show(.settings) }.keyboardShortcut(",")
+            }
+            CommandGroup(replacing: .help) {
+                Link("SiliconSpeech on GitHub", destination: URL(string: "https://github.com/PotatoWareGit/SiliconSpeech")!)
             }
             CommandGroup(before: .sidebar) {
                 ForEach(Array(SidebarPage.allCases.enumerated()), id: \.element) { index, page in
-                    Button(LocalizedStringKey(page.rawValue)) { delegate.model.page = page }
+                    Button(LocalizedStringKey(page.rawValue)) { show(page) }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                 }
                 Divider()
@@ -40,6 +43,11 @@ struct SiliconSpeechApp: App {
         } label: {
             MenuBarLabel(model: delegate.model)
         }
+    }
+
+    private func show(_ page: SidebarPage) {
+        delegate.model.page = page
+        delegate.model.showWindow()
     }
 }
 
@@ -78,7 +86,12 @@ private struct MenuContent: View {
 
     var body: some View {
         @Bindable var settings = settings
+        if !model.isReady {
+            Button("Finish Setup…") { model.showSetup() }
+            Divider()
+        }
         Button(dictation.phase.isCapturing ? "Stop Dictation" : "Start Dictation") { dictation.toggle() }
+            .disabled(dictation.phase == .transcribing)
         if dictation.phase.isCapturing {
             Button("Cancel Dictation") { dictation.cancel() }
         }
@@ -97,12 +110,13 @@ private struct MenuContent: View {
             Text("System Default").tag(String?.none)
             Divider()
             ForEach(Microphone.available()) { Text($0.name).tag(String?.some($0.id)) }
+            MissingMicrophone()
         }
         Picker("Model", selection: Binding(get: { settings.modelRepository }, set: { models.select($0) })) {
             ForEach(models.installed.keys.sorted(), id: \.self) { Text(ModelCatalog.displayName($0)).tag($0) }
         }
         Divider()
-        Button("Open SiliconSpeech…") { model.showWindow() }
+        Button("Open SiliconSpeech") { model.showWindow() }
         Button("Quit SiliconSpeech") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

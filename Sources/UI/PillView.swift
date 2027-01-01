@@ -17,7 +17,8 @@ struct PillView: View {
                         .glassEffect(.regular, in: .rect(cornerRadius: 22))
                         .glassEffectID("text", in: glass)
                 }
-                if isShown {
+                // Gone as soon as the phase is idle, so it fades out with its last content.
+                if isShown && dictation.phase != .idle {
                     content
                         .frame(height: 48)
                         .glassEffect(.regular.interactive(), in: .capsule)
@@ -28,6 +29,7 @@ struct PillView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .padding(.bottom, 14)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .bouncy(duration: 0.35), value: dictation.phase)
+        .animation(.smooth(duration: 0.3), value: dictation.isLoadingModel)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.3), value: showsText)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .bouncy(duration: 0.35), value: isShown)
         .task(id: dictation.phase == .idle) {
@@ -55,7 +57,15 @@ struct PillView: View {
             }
             .padding(.horizontal, 9)
         case .transcribing:
-            ThinkingWave().padding(.horizontal, 24)
+            if dictation.isLoadingModel {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Loading model…").font(.callout.weight(.medium))
+                }
+                .padding(.horizontal, 20)
+            } else {
+                ThinkingWave().padding(.horizontal, 24)
+            }
         case .inserted:
             Image(systemName: "checkmark")
                 .font(.title3.weight(.semibold))
@@ -64,6 +74,10 @@ struct PillView: View {
                 .accessibilityLabel("Text inserted")
         case .copied:
             Label("Copied. Press ⌘V to paste.", systemImage: "doc.on.clipboard")
+                .font(.callout.weight(.medium))
+                .padding(.horizontal, 20)
+        case .nothingHeard:
+            Label("Nothing heard", systemImage: "waveform.slash")
                 .font(.callout.weight(.medium))
                 .padding(.horizontal, 20)
         case let .failed(message):
@@ -142,12 +156,19 @@ private struct LiveText: View {
     let text: String
 
     var body: some View {
+        // The hidden copy is at most three lines high. The visible one is as long as it needs
+        // to be and sits on the same last line, so older lines scroll out at the top.
         Text(text)
-            .font(.body)
             .lineLimit(3)
-            .truncationMode(.head)
-            .multilineTextAlignment(.leading)
-            .contentTransition(.opacity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hidden()
+            .overlay(alignment: .bottomLeading) {
+                Text(text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+            }
+            .clipped()
+            .font(.body)
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .frame(maxWidth: 500)

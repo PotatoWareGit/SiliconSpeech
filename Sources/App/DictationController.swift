@@ -15,6 +15,7 @@ final class DictationController {
         case transcribing
         case inserted
         case copied
+        case nothingHeard
         case failed(String)
 
         var isCapturing: Bool {
@@ -25,7 +26,7 @@ final class DictationController {
         }
     }
 
-    private(set) var phase = Phase.idle
+    private(set) var phase = Phase.idle { didSet { keepAwake() } }
     private(set) var liveText = ""
     /// The latest loudness values from 0 to 1, oldest first.
     private(set) var levels = [Double](repeating: 0, count: DictationController.levelCount)
@@ -46,12 +47,15 @@ final class DictationController {
     private var eventTask: Task<Void, Never>?
     private var finishTask: Task<Void, Never>?
     private var hideTask: Task<Void, Never>?
+    @ObservationIgnored private var sleepObserver: NSObjectProtocol?
+    @ObservationIgnored private var activity: NSObjectProtocol?
     /// Goes up with every dictation, so the end of one can't disturb the next.
     private var dictationID = 0
     /// The text is saved and on its way into the other app, so a new dictation may begin.
     private var isInserting = false
-    /// Audio whose transcription failed, kept in memory for another try.
+    /// Audio whose transcription failed or was cancelled, kept in memory for another try.
     private var unfinished: [Float]?
+    var isLoadingModel: Bool { models.loadState == .loading }
     var canRetry: Bool { unfinished != nil && phase == .idle }
 
     init(settings: AppSettings, models: ModelManager) {
@@ -60,6 +64,10 @@ final class DictationController {
         monitor = HotkeyMonitor(hotkey: settings.hotkey, mode: settings.activation) { [weak self] action in
             Task { @MainActor in self?.perform(action) }
         }
+        // Closing the lid ends a dictation. The text is there after waking up.
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.stop() } }
     }
 
     func perform(_ action: HotkeyAction) {
@@ -87,13 +95,12 @@ final class DictationController {
         }
         guard models.selected != nil else {
             monitor.isRecording = false
-            finish(.failed("Download a model first"))
+            finish(.failed(models.installed.isEmpty ? "Download a model first" : "Choose a model first"))
             return onNeedsSetup()
         }
         dictationID += 1
         hideTask?.cancel()
         models.cancelUnload()
-        unfinished = nil
         isInserting = false
         liveText = ""
         levels = .init(repeating: 0, count: Self.levelCount)
@@ -119,8 +126,9 @@ final class DictationController {
         let removesFillers = settings.removesFillers
         return LiveTranscriber(
             showsPreview: showsPreview, samples: samples,
-            transcribe: { samples in
-                let duration = Double(samples.count) / Double(SpeechSegmenter.sampleRate)
+            transcribe: { samples, start in
+                // A short last piece of a long dictation isn't a short dictation.
+                let duration = Double(start + samples.count) / Double(SpeechSegmenter.sampleRate)
                 let language = Languages.resolve(selected: selected, fallback: fallback, duration: duration)
                 return try await models.transcribe(
                     samples, options: .init(language: language, mainLanguage: fallback, removesFillers: removesFillers)).text
@@ -137,10 +145,10 @@ final class DictationController {
         guard phase.isCapturing else { return }
         switch event {
         case .listening:
-            guard phase == .starting else { return }
-            phase = .recording(since: .now)
-            play("Tink")
+            beginRecording()
         case let .level(decibels):
+            // After a hold-up only the newest events are left, without the first one.
+            beginRecording()
             levels.removeFirst()
             levels.append(max(0, min(1, (Double(decibels) + 55) / 40)))
         case let .failed(message):
@@ -149,6 +157,12 @@ final class DictationController {
             cancel()
             finish(.failed(message))
         }
+    }
+
+    private func beginRecording() {
+        guard phase == .starting else { return }
+        phase = .recording(since: .now)
+        play("Tink")
     }
 
     // MARK: Stop
@@ -192,7 +206,7 @@ final class DictationController {
                 guard !Task.isCancelled, id == dictationID else { return }
                 unfinished = samples()
                 discard()
-                finish(.failed("Couldn't transcribe. Retry from the menu."))
+                finish(.failed("Couldn't transcribe. Choose Retry Last Dictation in the menu bar."))
             }
             if id == dictationID { models.scheduleUnload() }
         }
@@ -202,7 +216,7 @@ final class DictationController {
         let text = TextProcessor.apply(settings.rules, to: raw)
         discard()
         unfinished = nil
-        guard !text.isEmpty else { return finish(.failed("Nothing heard")) }
+        guard !text.isEmpty else { return finish(.nothingHeard) }
         lastText = text
         // Save before inserting, so the text survives whatever the other app does.
         if settings.savesHistory {
@@ -219,14 +233,16 @@ final class DictationController {
         switch outcome {
         case .inserted: finish(.inserted)
         case .copied: finish(.copied)
-        case .missed: finish(.failed("No text field found"))
+        case .missed: finish(.failed("Not pasted. Choose Copy Last Dictation in the menu bar."))
         }
     }
 
-    /// Throws away the recording.
+    /// Drops the recording. Escape is easy to press by accident, so a long one can still be
+    /// transcribed from the menu.
     func cancel() {
         guard phase.isCapturing else { return }
         dictationID += 1
+        if recorder.duration > 10 { unfinished = recorder.samples() }
         discard()
         phase = .idle
         models.scheduleUnload()
@@ -239,6 +255,18 @@ final class DictationController {
     func copy(_ text: String) { inserter.copy(text) }
 
     // MARK: Helpers
+
+    /// Nobody touches the keyboard during a long dictation, so the display would turn off.
+    private func keepAwake() {
+        let isBusy = phase.isCapturing || phase == .transcribing
+        if isBusy, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Dictation")
+        } else if !isBusy, let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        }
+    }
 
     private func discard() {
         liveTask?.cancel()
@@ -257,8 +285,15 @@ final class DictationController {
         hideTask?.cancel()
         let delay: Duration = switch result {
         case .inserted: .milliseconds(700)
-        case .copied: .seconds(2.5)
-        default: .seconds(3)
+        case .copied, .nothingHeard: .seconds(2.5)
+        default: .seconds(4)
+        }
+        // The pill never has the focus, so VoiceOver wouldn't notice these.
+        switch result {
+        case let .failed(message): AccessibilityNotification.Announcement(message).post()
+        case .copied: AccessibilityNotification.Announcement("Copied. Press Command V to paste.").post()
+        case .nothingHeard: AccessibilityNotification.Announcement("Nothing heard").post()
+        default: break
         }
         hideTask = Task {
             try? await Task.sleep(for: delay)

@@ -48,6 +48,8 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         var continuation: AsyncStream<Event>.Continuation?
         /// Interruptions since sound last arrived.
         var restarts = 0
+        /// When sound last arrived.
+        var lastArrival: ContinuousClock.Instant?
     }
 
     /// Opening a device blocks, and the capture session drops audio while its delegate's queue
@@ -121,8 +123,8 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
     // MARK: Session, on `sessionQueue`
 
     private func open(deviceID: String?, for id: Int) {
-        tearDown()
         guard isRunning(id) else { return }
+        tearDown()
         let chosen = deviceID.flatMap(AVCaptureDevice.init(uniqueID:)).flatMap { $0.isConnected ? $0 : nil }
         guard let device = chosen ?? AVCaptureDevice.default(for: .audio) else {
             return retry(for: id, after: .noMicrophone)
@@ -164,12 +166,29 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
         self.session = session
         let clock = session.synchronizationClock
         state.withLockUnchecked { $0.clock = clock }
+        state.withLock { $0.lastArrival = nil }
         session.startRunning()
+        watch(session, for: id, since: .now)
+    }
+
+    /// A device can go silent without any notification, for example after sleep or when
+    /// headphones switch to a phone. Bluetooth takes its time before the first sound.
+    private func watch(_ session: AVCaptureSession, for id: Int, since opened: ContinuousClock.Instant) {
+        let sessionID = ObjectIdentifier(session)
+        sessionQueue.asyncAfter(deadline: .now() + 1) { [self] in
+            guard isRunning(id), let current = self.session, ObjectIdentifier(current) == sessionID else { return }
+            let last = state.withLock { $0.lastArrival }
+            let isStalled = last.map { .now - $0 > .seconds(2) } ?? (.now - opened > .seconds(5))
+            guard isStalled else { return watch(current, for: id, since: opened) }
+            tearDown()
+            retry(for: id, after: .noMicrophone)
+        }
     }
 
     /// Goes on with the default device when the microphone went away in the middle of a
     /// dictation. macOS needs a moment to pick a new default, so this tries a few times.
     private func retry(for id: Int, after error: RecorderError) {
+        guard isRunning(id) else { return }
         let attempt = state.withLock { state in
             state.restarts += 1
             return state.restarts
@@ -208,6 +227,7 @@ final class AudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegat
             state.samples += new
             state.end = state.clock.map { CMSyncConvertTime(end, from: $0, to: CMClockGetHostTimeClock()) } ?? .invalid
             state.restarts = 0
+            state.lastArrival = .now
             if !state.isListening {
                 state.isListening = true
                 events.append(.listening)

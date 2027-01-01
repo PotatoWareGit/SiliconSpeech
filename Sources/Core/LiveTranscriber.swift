@@ -3,7 +3,8 @@ import Foundation
 /// Transcribes one dictation. While the user talks it finishes pieces that end in a pause and
 /// can show a preview of the rest, so at the end only the last piece is left to do.
 actor LiveTranscriber {
-    typealias Transcribe = @Sendable ([Float]) async throws -> String
+    /// Turns audio into text. The number is where in the recording the audio begins.
+    typealias Transcribe = @Sendable ([Float], Int) async throws -> String
     /// All samples recorded from the given index on.
     typealias Samples = @Sendable (Int) -> [Float]
 
@@ -23,6 +24,7 @@ actor LiveTranscriber {
 
     /// The least new audio that makes another preview worthwhile.
     private static let previewStep = SpeechSegmenter.sampleRate * 8 / 10
+    private static let shortestDictation = SpeechSegmenter.sampleRate * 4 / 10
 
     init(showsPreview: Bool, samples: @escaping Samples, transcribe: @escaping Transcribe,
          onText: @escaping @Sendable (String) -> Void) {
@@ -58,8 +60,8 @@ actor LiveTranscriber {
         let newAudio = max(Self.previewStep, pending.count / 10)
         guard showsPreview, !isFinishing, end - (preview?.end ?? committed) >= newAudio,
               isWorthTranscribing(pending) else { return false }
-        let transcribe = self.transcribe
-        let task = Task { try await transcribe(pending) }
+        let transcribe = self.transcribe, start = committed
+        let task = Task { try await transcribe(pending, start) }
         previewTask = task
         defer { previewTask = nil }
         do {
@@ -79,7 +81,7 @@ actor LiveTranscriber {
     }
 
     private func commit(_ piece: [Float]) async throws {
-        pieces.append(isWorthTranscribing(piece) ? try await transcribe(piece) : "")
+        pieces.append(isWorthTranscribing(piece) ? try await transcribe(piece, committed) : "")
         committed += piece.count
         roomLevel = SpeechSegmenter.roomLevel(piece)
         preview = nil
@@ -101,10 +103,12 @@ actor LiveTranscriber {
             try await commit(Array(pending[..<cut]))
         }
         let rest = samples(committed)
+        // An accidental double tap. The model would make up a word for the noise.
+        if committed == 0, rest.count < Self.shortestDictation { return "" }
         if let preview, SpeechSegmenter.isQuiet(rest, from: preview.end - committed) {
             pieces.append(preview.text)
         } else if isWorthTranscribing(rest) {
-            pieces.append(try await transcribe(rest))
+            pieces.append(try await transcribe(rest, committed))
         }
         return TextProcessor.join(pieces)
     }

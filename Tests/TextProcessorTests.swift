@@ -17,6 +17,16 @@ import Testing
         #expect(TextProcessor.join(["Done.", "Next."]) == "Done. Next.")
         #expect(TextProcessor.join(["Well,", "I'm here."]) == "Well, I'm here.")
         #expect(TextProcessor.join(["Then,", "NASA called."]) == "Then, NASA called.")
+        #expect(TextProcessor.join(["Byłem w Krakowie,", "Warszawie i Gdańsku."]) == "Byłem w Krakowie, Warszawie i Gdańsku.")
+        #expect(TextProcessor.join(["Brot,", "Milch."]) == "Brot, Milch.")
+        #expect(TextProcessor.join(["At 5 p.m.", "and then."]) == "At 5 p.m. and then.")
+        #expect(TextProcessor.join(["Owoce, np.", "jabłka."]) == "Owoce, np. jabłka.")
+        #expect(TextProcessor.join(["I use a Mac.", "iPhone is next."]) == "I use a Mac. iPhone is next.")
+    }
+
+    @Test func putsNoSpacesIntoChineseAndJapanese() {
+        #expect(TextProcessor.join(["你好。", "世界"]) == "你好。世界")
+        #expect(TextProcessor.join(["안녕.", "세계"]) == "안녕. 세계")
         #expect(TextProcessor.join(["So...", "maybe."]) == "So... maybe.")
     }
 

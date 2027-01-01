@@ -33,10 +33,17 @@ struct ShortcutRecorder: View {
                 .frame(minWidth: 110)
             }
             .help("Click, then press the new shortcut")
+            .accessibilityLabel("Dictation shortcut")
+            .accessibilityValue(isRecording ? "Press the new shortcut, or Escape to cancel" : spokenKeys)
         }
         .onDisappear(perform: stop)
         // Otherwise the shortcut would stay off until the user comes back.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
+    }
+
+    private var spokenKeys: String {
+        ["⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command"]
+            .reduce(settings.hotkey.labels.joined(separator: ", ")) { $0.replacing($1.key, with: $1.value) }
     }
 
     private func start() {

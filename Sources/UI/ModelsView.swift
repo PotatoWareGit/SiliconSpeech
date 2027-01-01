@@ -117,6 +117,8 @@ private struct ModelActions: View {
     @Environment(AppSettings.self) private var settings
     @State private var isConfirmingDelete = false
 
+    private var name: String { ModelCatalog.displayName(repository) }
+
     var body: some View {
         if let progress = models.downloads[repository] {
             HStack(spacing: 8) {
@@ -127,13 +129,15 @@ private struct ModelActions: View {
                 Button("Cancel", systemImage: "xmark.circle.fill") { models.cancelDownload(repository) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
+                    .help("Cancel")
+                    .accessibilityLabel("Cancel download of \(name)")
             }
         } else if let model = models.installed[repository] {
             HStack {
                 if repository == settings.modelRepository {
                     Label("In Use", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 } else {
-                    Button("Use") { models.select(repository) }
+                    Button("Use") { models.select(repository) }.accessibilityLabel("Use \(name)")
                 }
                 Menu("More", systemImage: "ellipsis") {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.directory]) }
@@ -147,14 +151,15 @@ private struct ModelActions: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .accessibilityLabel("More for \(name)")
             }
-            .confirmationDialog("Delete \(ModelCatalog.displayName(repository))?", isPresented: $isConfirmingDelete) {
+            .confirmationDialog("Delete \(name)?", isPresented: $isConfirmingDelete) {
                 Button("Delete", role: .destructive) { models.delete(repository) }
             } message: {
                 Text("You can download it again at any time.")
             }
         } else {
-            Button("Download") { models.download(repository) }
+            Button("Download") { models.download(repository) }.accessibilityLabel("Download \(name)")
         }
     }
 }
@@ -165,7 +170,10 @@ private struct DownloadErrorText: View {
 
     var body: some View {
         if let message = models.downloadErrors[repository] {
-            Text(message).foregroundStyle(.red).onTapGesture { models.dismissError(repository) }
+            HStack {
+                Text(message).foregroundStyle(.red)
+                Button("Dismiss") { models.dismissError(repository) }.buttonStyle(.link)
+            }
         }
     }
 }

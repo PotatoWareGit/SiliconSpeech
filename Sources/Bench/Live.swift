@@ -14,7 +14,7 @@ func compareLive(_ clips: [(Sample, [Float])], model: URL) async throws {
         let transcriber = LiveTranscriber(
             showsPreview: true,
             samples: { from in available.withLock { Array(audio[min(from, $0)..<$0]) } },
-            transcribe: { try await engine.transcribe(samples: $0, options: .init(language: language)).text },
+            transcribe: { samples, _ in try await engine.transcribe(samples: samples, options: .init(language: language)).text },
             onText: { _ in })
         var time = 0.0
         while time * 16_000 < Double(audio.count) {

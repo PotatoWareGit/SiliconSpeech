@@ -63,7 +63,7 @@ private struct ModelFailure: Error, Equatable {}
         LiveTranscriber(
             showsPreview: showsPreview,
             samples: { [microphone] in microphone.samples(from: $0) },
-            transcribe: transcribe ?? { [model] in model.transcribe($0) },
+            transcribe: transcribe ?? { [model] samples, _ in model.transcribe(samples) },
             onText: { [log] in log.add($0) })
     }
 
@@ -141,7 +141,7 @@ private struct ModelFailure: Error, Equatable {}
         let answers = Mutex(["  ", "\nhello "])
         let live = LiveTranscriber(
             showsPreview: false, samples: { [microphone] in microphone.samples(from: $0) },
-            transcribe: { _ in answers.withLock { $0.removeFirst() } }, onText: { _ in })
+            transcribe: { _, _ in answers.withLock { $0.removeFirst() } }, onText: { _ in })
         #expect(try await live.step())
         microphone.record(TestAudio.speech(2))
         #expect(try await finish(live) == "hello")
@@ -260,6 +260,25 @@ private struct ModelFailure: Error, Equatable {}
         #expect(try await finish(live) == "#0 #1")
     }
 
+    @Test func anAccidentalDoubleTapGivesNoText() async throws {
+        microphone.record(TestAudio.pause(0.3, level: -50))
+        #expect(try await finish(transcriber(showsPreview: false)) == "")
+        #expect(model.callCount == 0)
+    }
+
+    @Test func tellsTheModelWhereAPieceBegins() async throws {
+        let starts = Mutex<[Int]>([])
+        microphone.record(TestAudio.speech(25) + TestAudio.pause(1) + TestAudio.speech(2))
+        let live = transcriber(showsPreview: false) { _, start in
+            starts.withLock { $0.append(start) }
+            return "text"
+        }
+        #expect(try await live.step())
+        _ = try await finish(live)
+        let found = starts.withLock { $0 }
+        #expect(found.count == 2 && found[0] == 0 && found[1] > TestAudio.seconds(25))
+    }
+
     @Test func anEmptyRecordingGivesNoText() async throws {
         #expect(try await finish(transcriber(showsPreview: true)) == "")
         #expect(model.callCount == 0)
@@ -272,7 +291,7 @@ private struct ModelFailure: Error, Equatable {}
         let isFirst = Atomic(true)
         let audio = TestAudio.speech(3)
         microphone.record(audio)
-        let live = transcriber(showsPreview: true) { [model] samples in
+        let live = transcriber(showsPreview: true) { [model] samples, _ in
             if isFirst.exchange(false, ordering: .relaxed) {
                 signal.yield()
                 try await Task.sleep(for: .seconds(600))
@@ -294,7 +313,7 @@ private struct ModelFailure: Error, Equatable {}
         let (started, signal) = AsyncStream.makeStream(of: Void.self)
         let (released, release) = AsyncStream.makeStream(of: Void.self)
         microphone.record(TestAudio.speech(3) + TestAudio.pause(0.5))
-        let live = transcriber(showsPreview: true) { [model] samples in
+        let live = transcriber(showsPreview: true) { [model] samples, _ in
             signal.yield()
             // A new task, because a cancelled one wouldn't wait.
             await Task.detached { for await _ in released { break } }.value
@@ -314,7 +333,7 @@ private struct ModelFailure: Error, Equatable {}
         let (released, release) = AsyncStream.makeStream(of: Void.self)
         let audio = TestAudio.speech(25) + TestAudio.pause(1) + TestAudio.speech(2)
         microphone.record(audio)
-        let live = transcriber(showsPreview: true) { [model] samples in
+        let live = transcriber(showsPreview: true) { [model] samples, _ in
             signal.yield()
             for await _ in released { break }
             return model.transcribe(samples)
@@ -342,7 +361,7 @@ private struct ModelFailure: Error, Equatable {}
         let fails = Atomic(true)
         let audio = TestAudio.speech(duration - 1) + TestAudio.pause(1)
         microphone.record(audio)
-        let live = transcriber(showsPreview: true) { [model] samples in
+        let live = transcriber(showsPreview: true) { [model] samples, _ in
             if fails.exchange(false, ordering: .relaxed) { throw ModelFailure() }
             signal.yield()
             return model.transcribe(samples)
@@ -360,7 +379,7 @@ private struct ModelFailure: Error, Equatable {}
 
     @Test func errorsInTheLastPieceReachTheCaller() async throws {
         microphone.record(TestAudio.speech(3))
-        let live = transcriber(showsPreview: false) { _ in throw ModelFailure() }
+        let live = transcriber(showsPreview: false) { _, _ in throw ModelFailure() }
         await #expect(throws: ModelFailure()) { try await finish(live) }
     }
 
@@ -368,7 +387,7 @@ private struct ModelFailure: Error, Equatable {}
         let audio = TestAudio.speech(25) + TestAudio.pause(1)
         microphone.record(audio)
         let fails = Atomic(true)
-        let live = transcriber(showsPreview: false) { [model] samples in
+        let live = transcriber(showsPreview: false) { [model] samples, _ in
             if fails.exchange(false, ordering: .relaxed) { throw ModelFailure() }
             return model.transcribe(samples)
         }
@@ -388,7 +407,7 @@ private struct ModelFailure: Error, Equatable {}
     @Test func cancellingStopsARunningPreview() async {
         let (started, signal) = AsyncStream.makeStream(of: Void.self)
         microphone.record(TestAudio.speech(3))
-        let live = transcriber(showsPreview: true) { _ in
+        let live = transcriber(showsPreview: true) { _, _ in
             signal.yield()
             try await Task.sleep(for: .seconds(600))
             return "too late"
@@ -403,7 +422,7 @@ private struct ModelFailure: Error, Equatable {}
     @Test func cancellingTheFinalTextThrows() async {
         let (started, signal) = AsyncStream.makeStream(of: Void.self)
         microphone.record(TestAudio.speech(3))
-        let live = transcriber(showsPreview: false) { _ in
+        let live = transcriber(showsPreview: false) { _, _ in
             signal.yield()
             try await Task.sleep(for: .seconds(600))
             return "too late"

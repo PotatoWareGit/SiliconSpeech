@@ -45,11 +45,7 @@ final class AppModel {
 
     func launch() {
         pill = PillPanel(dictation: dictation)
-        dictation.onNeedsSetup = { [weak self] in
-            guard let self else { return }
-            page = models.selected == nil ? .models : .settings
-            showWindow()
-        }
+        dictation.onNeedsSetup = { [weak self] in self?.showSetup() }
         models.warmUp()
         Task {
             while true {
@@ -65,6 +61,12 @@ final class AppModel {
         NSApp.setActivationPolicy(.regular)
         openMainWindow()
         NSApp.activate()
+    }
+
+    /// Opens the page where whatever is missing can be fixed.
+    func showSetup() {
+        page = models.selected == nil ? .models : .settings
+        showWindow()
     }
 
     func applyHotkey() {

@@ -25,6 +25,7 @@ struct SetupView: View {
                     if let selected = models.selected {
                         LabeledContent {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).imageScale(.large)
+                                .accessibilityLabel("Ready")
                         } label: {
                             Text(ModelCatalog.displayName(selected.repository))
                             Text(selected.isShared ? "Already on your Mac" : "Downloaded")
@@ -66,6 +67,7 @@ private struct ModelChoice: View {
                 ProgressView(value: progress).frame(width: 110)
             } else {
                 Button("Download") { models.download(variant.repository, thenSelect: true) }
+                    .accessibilityLabel("Download \(model.name)")
             }
         } label: {
             Text(model.name)

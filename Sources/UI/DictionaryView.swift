@@ -12,11 +12,12 @@ struct DictionaryView: View {
                     HStack {
                         TextField("Heard", text: $rule.phrase, prompt: Text("silicon speech"))
                             .focused($focused, equals: rule.id)
-                        Image(systemName: "arrow.right").foregroundStyle(.tertiary)
+                        Image(systemName: "arrow.right").foregroundStyle(.tertiary).accessibilityHidden(true)
                         TextField("Written", text: $rule.replacement, prompt: Text("SiliconSpeech"))
                         Button("Delete", systemImage: "minus.circle") { settings.rules.removeAll { $0.id == rule.id } }
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
+                            .help("Delete")
                     }
                     .labelsHidden()
                 }

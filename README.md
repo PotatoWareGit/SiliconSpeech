@@ -65,6 +65,7 @@ SiliconSpeech asks for two permissions: **Microphone**, to hear you, and **Acces
 - [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift) and [MLX Swift](https://github.com/ml-explore/mlx-swift)
 - [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) by Cohere Labs
 
+The licenses of all libraries are in [Acknowledgements.txt](Resources/Acknowledgements.txt).
 Models have their own licenses, which you'll find on their Hugging Face pages.
 
 ## License

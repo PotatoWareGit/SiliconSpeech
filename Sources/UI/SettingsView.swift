@@ -82,6 +82,11 @@ struct SettingsView: View {
                     if let loginError { Text(loginError).foregroundStyle(.red) }
                 }
                 Toggle("Play sounds", isOn: $settings.playsSounds)
+                if let licenses = Bundle.main.url(forResource: "Acknowledgements", withExtension: "txt") {
+                    LabeledContent("Open source licenses") {
+                        Button("Show") { NSWorkspace.shared.open(licenses) }
+                    }
+                }
             }
         }
         .formStyle(.grouped)

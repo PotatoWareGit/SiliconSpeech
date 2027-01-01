@@ -27,6 +27,18 @@ struct DictionaryView: View {
             }
         }
         .formStyle(.grouped)
+        .opacity(settings.rules.isEmpty ? 0 : 1)
+        .overlay {
+            if settings.rules.isEmpty {
+                ContentUnavailableView {
+                    Label("No Words Yet", systemImage: "character.book.closed")
+                } description: {
+                    Text("Add a name or word the model keeps getting wrong, and how it should be written.")
+                } actions: {
+                    Button("Add Word", action: add)
+                }
+            }
+        }
         .navigationTitle("Dictionary")
     }
 

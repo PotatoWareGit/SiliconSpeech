@@ -31,7 +31,7 @@ final class DictationController {
     /// The latest loudness values from 0 to 1, oldest first.
     private(set) var levels = [Double](repeating: 0, count: DictationController.levelCount)
     private(set) var lastText: String?
-    nonisolated static let levelCount = 28
+    nonisolated static let levelCount = 12
 
     private let settings: AppSettings
     private let models: ModelManager

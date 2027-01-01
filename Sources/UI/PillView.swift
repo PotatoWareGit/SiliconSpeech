@@ -20,7 +20,7 @@ struct PillView: View {
                 // Gone as soon as the phase is idle, so it fades out with its last content.
                 if isShown && dictation.phase != .idle {
                     content
-                        .frame(height: 48)
+                        .frame(height: 42)
                         .glassEffect(.regular.interactive(), in: .capsule)
                         .glassEffectID("pill", in: glass)
                 }
@@ -46,16 +46,16 @@ struct PillView: View {
         case .idle, .starting:
             ProgressView().controlSize(.small).padding(.horizontal, 24)
         case let .recording(since):
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 PillButton(symbol: "xmark", label: "Cancel") { dictation.cancel() }
                 Waveform(levels: dictation.levels)
                 Text(since, style: .timer)
                     .font(.system(.callout, design: .rounded).monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .frame(minWidth: 36, alignment: .trailing)
+                    .frame(minWidth: 30, alignment: .trailing)
                 PillButton(symbol: "checkmark", label: "Finish", isProminent: true) { dictation.stop() }
             }
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 8)
         case .transcribing:
             if dictation.isLoadingModel {
                 HStack(spacing: 8) {
@@ -99,9 +99,9 @@ private struct PillButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .bold))
+                .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                .frame(width: 30, height: 30)
+                .frame(width: 26, height: 26)
                 .background(isProminent ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .circle)
                 .contentShape(.circle)
         }
@@ -120,12 +120,12 @@ private struct Waveform: View {
             ForEach(levels.indices, id: \.self) { index in
                 Capsule()
                     .fill(.primary)
-                    .frame(width: 3, height: 4 + 24 * levels[index])
+                    .frame(width: 3, height: 4 + 20 * levels[index])
                     // The oldest bars fade out instead of ending abruptly.
-                    .opacity(min(1, 0.25 + Double(index) / 10))
+                    .opacity(min(1, 0.3 + Double(index) / 5))
             }
         }
-        .frame(height: 30)
+        .frame(height: 24)
         .animation(.linear(duration: 0.05), value: levels)
         .accessibilityHidden(true)
     }

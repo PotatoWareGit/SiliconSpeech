@@ -28,6 +28,7 @@ echo "Built dist/SiliconSpeech.app (signed: $identity)"
 
 if [[ "${1:-}" == "--install" ]]; then
   osascript -e 'quit app "SiliconSpeech"' >/dev/null 2>&1 || true
+  while pgrep -f /Applications/SiliconSpeech.app >/dev/null; do sleep 0.2; done
   rm -rf /Applications/SiliconSpeech.app
   ditto dist/SiliconSpeech.app /Applications/SiliconSpeech.app
   open /Applications/SiliconSpeech.app
